@@ -50,8 +50,11 @@ export function PersonForm({ person, teams, notes = '' }: { person?: Profile; te
     );
   }
 
+  // React 19 resets a form after its action finishes, and a <select> resets to the option it
+  // had when it first mounted, not to its latest defaultValue. Keying the form on updated_at
+  // remounts it with the saved values once the page revalidates, so selects show what was saved.
   return (
-    <form action={action} noValidate>
+    <form key={person?.updated_at} action={action} noValidate>
       {person ? <input type="hidden" name="id" value={person.id} /> : null}
       <div className="mb-4">
         <FormStatus state={state} />

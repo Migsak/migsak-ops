@@ -13,8 +13,11 @@ export function MemberTaskForm({ task }: { task: Task }) {
   const [state, action] = useActionState(updateMyTask, initialActionState);
   const e = state.fieldErrors ?? {};
   const current = task.status === 'done' ? 'review' : task.status;
+  // React 19 resets a form after its action finishes, and a <select> resets to the option it
+  // had when it first mounted, not to its latest defaultValue. Keying the form on updated_at
+  // remounts it with the saved values once the page revalidates, so selects show what was saved.
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form key={task.updated_at} action={action} className="space-y-4" noValidate>
       <input type="hidden" name="task_id" value={task.id} />
       <FormStatus state={state} />
       <Field label="Status" htmlFor="status" hint="Only your admin can mark a task as done." error={e.status}>

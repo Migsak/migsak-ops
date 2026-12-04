@@ -12,8 +12,11 @@ import { SubmitButton } from '@/components/forms/SubmitButton';
 export function TaskForm({ task, people, teams }: { task?: Task; people: Profile[]; teams: Team[] }) {
   const [state, action] = useActionState(saveTask, initialActionState);
   const e = state.fieldErrors ?? {};
+  // React 19 resets a form after its action finishes, and a <select> resets to the option it
+  // had when it first mounted, not to its latest defaultValue. Keying the form on updated_at
+  // remounts it with the saved values once the page revalidates, so selects show what was saved.
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form key={task?.updated_at} action={action} className="space-y-4" noValidate>
       {task ? <input type="hidden" name="id" value={task.id} /> : null}
       <FormStatus state={state} />
       <Field label="Title" htmlFor="title" error={e.title}>
