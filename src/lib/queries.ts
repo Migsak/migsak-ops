@@ -100,6 +100,16 @@ export async function listComments(taskId: string): Promise<TaskComment[]> {
   return rows<TaskComment>('comments', await supabase.from('task_comments').select('*').eq('task_id', taskId).order('created_at'));
 }
 
+/** Author and time of every comment on the given tasks, newest first. Used to spot unanswered comments. */
+export async function listCommentHeads(taskIds: readonly string[]): Promise<Pick<TaskComment, 'task_id' | 'author_id' | 'created_at'>[]> {
+  if (taskIds.length === 0) return [];
+  const supabase = await db();
+  return rows<Pick<TaskComment, 'task_id' | 'author_id' | 'created_at'>>(
+    'comment heads',
+    await supabase.from('task_comments').select('task_id, author_id, created_at').in('task_id', [...taskIds]).order('created_at', { ascending: false })
+  );
+}
+
 export async function listCommits(filter: { userIds?: readonly string[]; since: Date; limit?: number }): Promise<Commit[]> {
   const supabase = await db();
   let query = supabase.from('commits').select('*').gte('committed_at', filter.since.toISOString());
