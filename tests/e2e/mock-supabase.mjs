@@ -44,7 +44,7 @@ function seed() {
       { ...base, id: IDS.dev, email: 'dev@example.com', full_name: 'Dev Menon', app_role: 'member', member_type: 'intern', job_title: 'Frontend Developer Intern', team_id: IDS.team, github_username: 'devmenon', start_date: keyOf(-25), end_date: keyOf(65), weekday_target_minutes: 180, weekend_target_minutes: 180 },
       { ...base, id: IDS.neha, email: 'neha@example.com', full_name: 'Neha Iyer', app_role: 'member', member_type: 'intern', job_title: 'Software Developer Intern', team_id: IDS.team, github_username: 'neha-iyer', start_date: keyOf(-10), end_date: keyOf(80) }
     ],
-    attendance_sessions: [], daily_updates: [], tasks: [], task_comments: [], commits: [], person_notes: [],
+    attendance_sessions: [], daily_updates: [], tasks: [], task_comments: [], commits: [], person_notes: [], leave_requests: [],
     tracked_repos: [{ id: uuid(), full_name: 'Migsak/example-app', active: true, last_synced_at: iso(now - 3_600_000), last_sync_error: null, created_at: iso(now) }]
   };
   const messages = ['feat: check-in endpoint', 'fix: split sessions at midnight', 'feat: daily update form', 'refactor: task queries', 'style: dashboard spacing', 'test: metrics coverage'];
@@ -157,6 +157,28 @@ function rpc(name, args, user) {
     Object.assign(t, { status: args.p_status, submission_url: args.p_submission_url ?? t.submission_url, submission_note: args.p_submission_note ?? t.submission_note, submitted_at: args.p_status === 'review' ? now : t.submitted_at });
     return [200, t];
   }
+  if (name === 'request_leave') {
+    const overlaps = db.leave_requests.some(
+      (r) => r.user_id === user.id && ['pending', 'approved'].includes(r.status) && r.start_date <= args.p_end && args.p_start <= r.end_date
+    );
+    if (overlaps) return [409, { code: '23P01', message: 'overlapping_leave' }];
+    const row = { id: uuid(), user_id: user.id, start_date: args.p_start, end_date: args.p_end, day_part: args.p_day_part, reason: args.p_reason, status: 'pending', decided_by: null, decided_at: null, decision_note: null, created_at: now, updated_at: now };
+    db.leave_requests.push(row);
+    return [200, row];
+  }
+  if (name === 'cancel_leave') {
+    const r = db.leave_requests.find((x) => x.id === args.p_id && x.user_id === user.id && x.status === 'pending');
+    if (!r) return [403, { code: '42501', message: 'not_cancellable' }];
+    Object.assign(r, { status: 'cancelled', updated_at: now });
+    return [200, r];
+  }
+  if (name === 'decide_leave') {
+    if (user.app_role !== 'admin') return [403, { code: '42501', message: 'not_allowed' }];
+    const r = db.leave_requests.find((x) => x.id === args.p_id && x.status === 'pending');
+    if (!r) return [404, { code: 'P0002', message: 'not_pending' }];
+    Object.assign(r, { status: args.p_approve ? 'approved' : 'declined', decided_by: user.id, decided_at: now, decision_note: args.p_note ?? null, updated_at: now });
+    return [200, r];
+  }
   return [404, { message: `unknown rpc ${name}` }];
 }
 
@@ -206,6 +228,8 @@ const server = http.createServer(async (req, res) => {
   if (req.method !== 'GET') return send(204);
 
   let rows = table.slice();
+  // Leave reasons are private: like the real policy, members only read their own requests.
+  if (match[1] === 'leave_requests' && user?.app_role !== 'admin') rows = rows.filter((r) => r.user_id === user?.id);
   for (const [key, value] of url.searchParams) {
     if (['select', 'order', 'limit', 'offset'].includes(key)) continue;
     rows = applyFilter(rows, key, value);

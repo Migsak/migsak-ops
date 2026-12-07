@@ -40,11 +40,18 @@ export function minutesByDay(
   return totals;
 }
 
-/** Expected minutes on a day, or 0 outside the person's start and end dates. */
+/**
+ * Expected minutes on a day: 0 outside the person's start and end dates or on a
+ * full day of approved leave, and half the usual target on a half day of leave.
+ */
 export function targetMinutesFor(profile: TargetProfile, key: string): number {
   if (profile.start_date && key < profile.start_date) return 0;
   if (profile.end_date && key > profile.end_date) return 0;
-  return isWeekend(key) ? profile.weekend_target_minutes : profile.weekday_target_minutes;
+  const base = isWeekend(key) ? profile.weekend_target_minutes : profile.weekday_target_minutes;
+  const leave = profile.leave?.get(key);
+  if (leave === 'full') return 0;
+  if (leave === 'half') return Math.round(base / 2);
+  return base;
 }
 
 export interface DayPoint {
@@ -122,14 +129,16 @@ export function countByDay(
 
 /**
  * Consecutive days with a daily update, counting back from today. A missing
- * update today does not break the streak until the day is over.
+ * update today does not break the streak until the day is over. Days in
+ * `excused` (full days of approved leave) are skipped: they neither count nor break it.
  */
-export function updateStreak(updateKeys: Iterable<string>, today: string): number {
+export function updateStreak(updateKeys: Iterable<string>, today: string, excused: ReadonlySet<string> = new Set()): number {
   const set = new Set(updateKeys);
-  let cursor = set.has(today) ? today : addDays(today, -1);
+  let cursor = set.has(today) || excused.has(today) ? today : addDays(today, -1);
   let streak = 0;
-  while (set.has(cursor)) {
-    streak += 1;
+  for (let guard = 0; guard < 3660; guard += 1) {
+    if (set.has(cursor)) streak += 1;
+    else if (!excused.has(cursor)) break;
     cursor = addDays(cursor, -1);
   }
   return streak;

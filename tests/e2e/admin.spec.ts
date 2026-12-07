@@ -1,4 +1,4 @@
-import { expect, IDS, resetData, test } from './fixtures';
+import { expect, IDS, resetData, signInAs, test } from './fixtures';
 
 test.beforeEach(async () => {
   await resetData();
@@ -63,6 +63,37 @@ test.describe('admin workspace', () => {
     await page.getByRole('link', { name: 'Done', exact: true }).click();
     await expect(page.getByRole('link', { name: 'Responsive people table' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Fix mobile navigation overlap' })).toHaveCount(0);
+  });
+
+  test('approves a leave request and the person sees the decision', async ({ page, browser, asAdmin, baseURL }) => {
+    void asAdmin;
+    await page.goto('/admin/leave');
+    await expect(page.getByText('No requests waiting')).toBeVisible();
+
+    // Asha requests leave in her own browser session.
+    const ashaContext = await browser.newContext();
+    await signInAs(ashaContext, 'asha', baseURL!);
+    const asha = await ashaContext.newPage();
+    await asha.goto('/leave');
+    await asha.getByLabel('Reason').fill('Family function in Mysuru');
+    await asha.getByRole('button', { name: 'Request leave' }).click();
+    await expect(asha.getByText('Leave requested. Your manager will approve or decline it.')).toBeVisible();
+
+    // The admin sees it on the dashboard and approves it with a note.
+    await page.goto('/admin');
+    await expect(page.getByText(/1 leave request is waiting for your decision/)).toBeVisible();
+    await page.getByRole('link', { name: 'Review leave' }).click();
+    await expect(page.getByText('Family function in Mysuru')).toBeVisible();
+    await page.getByPlaceholder('Note (optional)').fill('Enjoy the function');
+    await page.getByRole('button', { name: 'Approve' }).click();
+    await expect(page.getByText('No requests waiting')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /On leave now or coming up \(1\)/ })).toBeVisible();
+
+    // Asha sees the approval and the note.
+    await asha.reload();
+    await expect(asha.getByText('Approved', { exact: true })).toBeVisible();
+    await expect(asha.getByText("Manager's note: Enjoy the function")).toBeVisible();
+    await ashaContext.close();
   });
 
   test('shows repository setup with the webhook address', async ({ page, asAdmin }) => {

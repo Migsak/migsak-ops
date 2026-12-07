@@ -1,7 +1,7 @@
 import 'server-only';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createLogger } from '@/lib/logger';
-import type { AttendanceSession, Commit, DailyUpdate, Profile, Task, TaskComment, Team, TrackedRepo } from '@/lib/types';
+import type { AttendanceSession, Commit, DailyUpdate, LeaveRequest, LeaveStatus, Profile, Task, TaskComment, Team, TrackedRepo } from '@/lib/types';
 
 /**
  * Read queries. All of them run as the signed-in user, so row level security
@@ -108,6 +108,18 @@ export async function listCommentHeads(taskIds: readonly string[]): Promise<Pick
     'comment heads',
     await supabase.from('task_comments').select('task_id, author_id, created_at').in('task_id', [...taskIds]).order('created_at', { ascending: false })
   );
+}
+
+/** Leave requests, newest start date first. Members only ever receive their own (row level security). */
+export async function listLeave(filter: { userIds?: readonly string[]; statuses?: readonly LeaveStatus[] } = {}): Promise<LeaveRequest[]> {
+  const supabase = await db();
+  let query = supabase.from('leave_requests').select('*');
+  if (filter.userIds) {
+    if (filter.userIds.length === 0) return [];
+    query = query.in('user_id', [...filter.userIds]);
+  }
+  if (filter.statuses) query = query.in('status', [...filter.statuses]);
+  return rows<LeaveRequest>('leave', await query.order('start_date', { ascending: false }).order('created_at', { ascending: false }));
 }
 
 export async function listCommits(filter: { userIds?: readonly string[]; since: Date; limit?: number }): Promise<Commit[]> {

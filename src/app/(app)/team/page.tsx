@@ -4,6 +4,7 @@ import { appTimezone } from '@/lib/env';
 import { isTracked } from '@/lib/metrics';
 import { listProfiles, listTasks, listTeams } from '@/lib/queries';
 import { loadTeamSnapshot } from '@/lib/team-data';
+import { attachApprovedLeave } from '@/lib/leave-data';
 import { formatDateKey, formatDateTime } from '@/lib/time';
 import { Avatar, Card, CardBody, CardHeader, EmptyState, Notice, PageHeader } from '@/components/ui';
 import { PeopleTable } from '@/components/work/PeopleTable';
@@ -33,7 +34,7 @@ export default async function TeamPage() {
     : team
       ? everyone.filter((p) => p.team_id === team.id && isTracked(p))
       : everyone.filter((p) => p.id === viewer.userId);
-  const snapshot = await loadTeamSnapshot(members, tz, { tasks: teamTasks });
+  const snapshot = await loadTeamSnapshot(await attachApprovedLeave(members), tz, { tasks: teamTasks });
   const peopleMap = new Map(members.map((p) => [p.id, p]));
   const todaysUpdates = snapshot.updates.filter((u) => u.work_date === snapshot.today);
 

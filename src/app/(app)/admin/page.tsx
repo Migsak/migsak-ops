@@ -2,10 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { appTimezone } from '@/lib/env';
 import { dailySeries, heatLevel, isOverdue, isTracked, minutesByDay, taskStats, targetMinutesFor } from '@/lib/metrics';
-import { listProfiles, listTasks, listTeams } from '@/lib/queries';
+import { listLeave, listProfiles, listTasks, listTeams } from '@/lib/queries';
+import { attachApprovedLeave } from '@/lib/leave-data';
 import { loadTeamSnapshot } from '@/lib/team-data';
 import { addDays, formatDateKey, formatDateTime, formatMinutes, rangeKeys } from '@/lib/time';
-import { Avatar, ButtonLink, Card, CardBody, CardHeader, EmptyState, PageHeader, Stat } from '@/components/ui';
+import { Avatar, ButtonLink, Card, CardBody, CardHeader, EmptyState, Notice, PageHeader, Stat } from '@/components/ui';
 import { PeopleTable } from '@/components/work/PeopleTable';
 import { TaskList } from '@/components/work/TaskList';
 import { CommitList } from '@/components/work/CommitList';
@@ -25,7 +26,13 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const tz = appTimezone();
   const now = new Date();
 
-  const [teams, allPeople, allTasks] = await Promise.all([listTeams(), listProfiles({ activeOnly: true }), listTasks()]);
+  const [teams, profiles, allTasks, pendingLeave] = await Promise.all([
+    listTeams(),
+    listProfiles({ activeOnly: true }),
+    listTasks(),
+    listLeave({ statuses: ['pending'] })
+  ]);
+  const allPeople = await attachApprovedLeave(profiles);
   const tracked = allPeople.filter(isTracked);
   const people = teamFilter ? tracked.filter((p) => p.team_id === teamFilter) : tracked;
   const ids = new Set(people.map((p) => p.id));
@@ -98,6 +105,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const overdue = tasks.filter((t) => isOverdue(t, today));
   const todaysUpdates = snapshot.updates.filter((u) => u.work_date === today);
   const missingUpdates = expectedToday.filter((p) => !todaysUpdates.some((u) => u.user_id === p.id));
+  const onLeaveToday = people.filter((p) => p.leave?.has(today));
 
   return (
     <>
@@ -106,13 +114,32 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         description={`${formatDateKey(today, { weekday: 'long', day: 'numeric', month: 'long' })} · live view of attendance, updates, tasks and commits`}
         actions={
           <>
-            <LiveRefresh tables={['attendance_sessions', 'daily_updates', 'tasks', 'commits']} intervalMs={45_000} />
+            <LiveRefresh tables={['attendance_sessions', 'daily_updates', 'tasks', 'commits', 'leave_requests']} intervalMs={45_000} />
             <ButtonLink href="/admin/tasks/new" size="sm">
               New task
             </ButtonLink>
           </>
         }
       />
+
+      {pendingLeave.length > 0 || onLeaveToday.length > 0 ? (
+        <div className="mb-6 space-y-2">
+          {pendingLeave.length > 0 ? (
+            <Notice tone="warn">
+              {pendingLeave.length === 1 ? '1 leave request is' : `${pendingLeave.length} leave requests are`} waiting for your decision.{' '}
+              <Link href="/admin/leave" className="font-medium underline">
+                Review leave
+              </Link>
+            </Notice>
+          ) : null}
+          {onLeaveToday.length > 0 ? (
+            <Notice>
+              On leave today:{' '}
+              {onLeaveToday.map((p) => `${p.full_name.split(' ')[0]}${p.leave?.get(today) === 'half' ? ' (half day)' : ''}`).join(', ')}
+            </Notice>
+          ) : null}
+        </div>
+      ) : null}
 
       {teams.length > 0 ? (
         <nav className="mb-6 flex flex-wrap gap-2" aria-label="Filter by team">

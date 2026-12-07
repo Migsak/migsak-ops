@@ -124,4 +124,42 @@ export interface Commit {
 }
 
 /** Fields that metrics need from a profile. */
-export type TargetProfile = Pick<Profile, 'weekday_target_minutes' | 'weekend_target_minutes' | 'start_date' | 'end_date'>;
+export type TargetProfile = Pick<Profile, 'weekday_target_minutes' | 'weekend_target_minutes' | 'start_date' | 'end_date'> & {
+  /** Approved leave by date key. A full day has no target; a half day has half. */
+  leave?: ReadonlyMap<string, LeaveCoverage>;
+};
+
+export const LEAVE_DAY_PARTS = ['full', 'first_half', 'second_half'] as const;
+export type LeaveDayPart = (typeof LEAVE_DAY_PARTS)[number];
+export const LEAVE_DAY_PART_LABELS: Record<LeaveDayPart, string> = {
+  full: 'Full day',
+  first_half: 'First half',
+  second_half: 'Second half'
+};
+
+export const LEAVE_STATUSES = ['pending', 'approved', 'declined', 'cancelled'] as const;
+export type LeaveStatus = (typeof LEAVE_STATUSES)[number];
+export const LEAVE_STATUS_LABELS: Record<LeaveStatus, string> = {
+  pending: 'Pending',
+  approved: 'Approved',
+  declined: 'Declined',
+  cancelled: 'Cancelled'
+};
+
+/** How much of a day approved leave covers. */
+export type LeaveCoverage = 'full' | 'half';
+
+export interface LeaveRequest {
+  id: string;
+  user_id: string;
+  start_date: string;
+  end_date: string;
+  day_part: LeaveDayPart;
+  reason: string;
+  status: LeaveStatus;
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  created_at: string;
+  updated_at: string;
+}

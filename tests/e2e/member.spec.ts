@@ -68,4 +68,22 @@ test.describe('member workspace', () => {
     await expect(table.getByText('Neha Iyer', { exact: true })).toBeVisible();
     await expect(table.getByText('Ops Admin')).toHaveCount(0);
   });
+
+  test('requests leave, sees it pending, then cancels it', async ({ page, asMember }) => {
+    void asMember;
+    await page.goto('/leave');
+    await expect(page.getByRole('heading', { name: 'Leave', exact: true })).toBeVisible();
+    await page.getByLabel('Reason').fill('ok');
+    await page.getByRole('button', { name: 'Request leave' }).click();
+    await expect(page.getByText(/at least 5 characters/)).toBeVisible();
+
+    await page.getByLabel('Reason').fill('Semester exam preparation');
+    await page.getByRole('button', { name: 'Request leave' }).click();
+    await expect(page.getByText('Leave requested. Your manager will approve or decline it.')).toBeVisible();
+    await expect(page.getByText('Semester exam preparation')).toBeVisible();
+    await expect(page.getByText('Pending', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Cancel request' }).click();
+    await expect(page.getByText('Cancelled', { exact: true })).toBeVisible();
+  });
 });

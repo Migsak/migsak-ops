@@ -28,7 +28,11 @@ export function describeDbError(err: { message?: string; code?: string } | null 
     only_admin_can_complete: 'Only an admin can mark a task as done. Move it to review instead.',
     not_allowed: 'You do not have permission to do that.',
     task_not_found: 'That task no longer exists.',
-    invalid_submission_url: 'Enter a valid link for your submission.'
+    invalid_submission_url: 'Enter a valid link for your submission.',
+    overlapping_leave: 'You already have leave requested or approved for some of these dates.',
+    too_far_back: 'Leave can start at most 7 days in the past.',
+    not_cancellable: 'Only your own pending requests can be cancelled.',
+    not_pending: 'This request has already been decided.'
   };
   for (const [key, text] of Object.entries(known)) {
     if (msg.includes(key)) return text;

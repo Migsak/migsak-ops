@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TASK_PRIORITIES, TASK_STATUSES } from './types';
+import { LEAVE_DAY_PARTS, TASK_PRIORITIES, TASK_STATUSES } from './types';
 
 /**
  * Form schemas shared by server actions. FormData values arrive as strings, so
@@ -153,6 +153,30 @@ export const repoSchema = z.object({
 });
 
 /** Flattens zod issues into a field -> first message map for forms. */
+const requiredDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date.');
+
+export const leaveRequestSchema = z
+  .object({
+    start_date: requiredDate,
+    end_date: z.preprocess(blankToNull, requiredDate.nullable().optional()).transform((v) => v ?? null),
+    day_part: z.enum(LEAVE_DAY_PARTS, { errorMap: () => ({ message: 'Choose full day or half day.' }) }),
+    reason: z.string().trim().min(5, 'Give a short reason (at least 5 characters).').max(1000, 'Keep the reason under 1000 characters.')
+  })
+  .transform((v) => ({ ...v, end_date: v.end_date ?? v.start_date }))
+  .superRefine((v, ctx) => {
+    if (v.end_date < v.start_date) ctx.addIssue({ code: 'custom', path: ['end_date'], message: 'End date must be on or after the start date.' });
+    if (v.day_part !== 'full' && v.end_date !== v.start_date)
+      ctx.addIssue({ code: 'custom', path: ['day_part'], message: 'A half day must start and end on the same date.' });
+    const days = (Date.parse(v.end_date) - Date.parse(v.start_date)) / 86_400_000;
+    if (days > 30) ctx.addIssue({ code: 'custom', path: ['end_date'], message: 'A single request can cover at most 31 days.' });
+  });
+
+export const leaveDecisionSchema = z.object({
+  id: z.string().uuid(),
+  decision: z.enum(['approve', 'decline']),
+  note: optionalText(1000)
+});
+
 export function fieldErrors(error: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};
   for (const issue of error.issues) {

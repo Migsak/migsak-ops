@@ -1,6 +1,8 @@
 import { appTimezone } from '@/lib/env';
 import { countByDay, dailySeries, isOverdue, summarise, targetMinutesFor, updateStreak } from '@/lib/metrics';
 import { listCommits, listSessions, listTasks, listUpdates } from '@/lib/queries';
+import { withApprovedLeave } from '@/lib/leave-data';
+import { fullLeaveDays } from '@/lib/leave';
 import { addDays, dateKey, formatDateKey, formatDateTime, formatMinutes, rangeKeys, todayKey, zonedStartOfDay } from '@/lib/time';
 import type { Profile } from '@/lib/types';
 import { Card, CardBody, CardHeader, EmptyState, Stat } from '@/components/ui';
@@ -12,18 +14,19 @@ import { CommitList } from './CommitList';
  * Charts and history for one person over the last `days` days. Used on the
  * member performance page and the admin person page.
  */
-export async function PersonAnalytics({ profile, days = 30, showUpdates = true }: { profile: Profile; days?: number; showUpdates?: boolean }) {
+export async function PersonAnalytics({ profile: baseProfile, days = 30, showUpdates = true }: { profile: Profile; days?: number; showUpdates?: boolean }) {
   const tz = appTimezone();
   const now = new Date();
   const today = todayKey(tz, now);
   const start = addDays(today, -(days - 1));
   const since = zonedStartOfDay(start, tz);
 
-  const [sessions, updates, tasks, commits] = await Promise.all([
-    listSessions([profile.id], since),
-    listUpdates([profile.id], start, today),
-    listTasks({ assigneeId: profile.id }),
-    listCommits({ userIds: [profile.id], since, limit: 2000 })
+  const [profile, sessions, updates, tasks, commits] = await Promise.all([
+    withApprovedLeave(baseProfile),
+    listSessions([baseProfile.id], since),
+    listUpdates([baseProfile.id], start, today),
+    listTasks({ assigneeId: baseProfile.id }),
+    listCommits({ userIds: [baseProfile.id], since, limit: 2000 })
   ]);
 
   const series = dailySeries(sessions, profile, start, today, tz, now);
@@ -31,7 +34,7 @@ export async function PersonAnalytics({ profile, days = 30, showUpdates = true }
   const workingDays = series.filter((p) => p.target > 0).length;
   const updateKeys = new Set(updates.map((u) => u.work_date));
   const updatesOnTargetDays = rangeKeys(start, today).filter((d) => targetMinutesFor(profile, d) > 0 && updateKeys.has(d)).length;
-  const streak = updateStreak(updateKeys, today);
+  const streak = updateStreak(updateKeys, today, fullLeaveDays(profile.leave));
 
   const completedInRange = tasks.filter((t) => t.completed_at && t.completed_at >= since.toISOString());
   const completedOnTime = completedInRange.filter((t) => !t.due_date || dateKey(t.completed_at!, tz) <= t.due_date).length;

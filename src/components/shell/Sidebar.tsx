@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
+  CalendarCheck,
+  CalendarDays,
   ChartLine,
   ClipboardList,
   GitBranch,
@@ -27,6 +29,7 @@ const MEMBER_NAV = [
   { href: '/tasks', label: 'My tasks', icon: ListChecks },
   { href: '/team', label: 'Team', icon: Users },
   { href: '/performance', label: 'Performance', icon: ChartLine },
+  { href: '/leave', label: 'Leave', icon: CalendarDays },
   { href: '/profile', label: 'Profile', icon: UserRound }
 ];
 
@@ -35,6 +38,7 @@ const ADMIN_NAV = [
   { href: '/admin/people', label: 'People', icon: UsersRound },
   { href: '/admin/teams', label: 'Teams', icon: Network },
   { href: '/admin/tasks', label: 'All tasks', icon: ClipboardList },
+  { href: '/admin/leave', label: 'Leave', icon: CalendarCheck },
   { href: '/admin/repos', label: 'Repositories', icon: GitBranch }
 ];
 
