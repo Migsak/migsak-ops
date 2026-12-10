@@ -115,7 +115,7 @@ function LeaveTable({ rows, name, tz }: { rows: Awaited<ReturnType<typeof listLe
                 {r.cancelled_at ? (
                   <p className="mt-1 text-ink-subtle">
                     Cancelled {formatDateTime(r.cancelled_at, tz)}
-                    {r.cancelled_by && r.cancelled_by !== r.user_id ? ` by ${name(r.cancelled_by)}` : ' by the person'}
+                    {r.cancelled_by === r.user_id ? ' by the person' : r.cancelled_by ? ` by ${name(r.cancelled_by)}` : ''}
                   </p>
                 ) : null}
               </div>
