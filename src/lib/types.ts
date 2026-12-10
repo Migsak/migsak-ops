@@ -160,6 +160,9 @@ export interface LeaveRequest {
   decided_by: string | null;
   decided_at: string | null;
   decision_note: string | null;
+  cancelled_by: string | null;
+  cancelled_at: string | null;
+  cancel_note: string | null;
   created_at: string;
   updated_at: string;
 }

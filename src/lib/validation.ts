@@ -177,6 +177,11 @@ export const leaveDecisionSchema = z.object({
   note: optionalText(1000)
 });
 
+export const leaveCancelSchema = z.object({
+  id: z.string().uuid(),
+  note: optionalText(1000)
+});
+
 export function fieldErrors(error: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};
   for (const issue of error.issues) {

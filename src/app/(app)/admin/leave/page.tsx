@@ -5,6 +5,7 @@ import { describeLeaveDates, formatLeaveDays, leaveDayCount } from '@/lib/leave'
 import { listLeave, listProfiles } from '@/lib/queries';
 import { formatDateKey, formatDateTime, todayKey } from '@/lib/time';
 import { Avatar, Card, CardHeader, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
+import { AdminCancelLeaveForm } from '@/components/leave/AdminCancelLeaveForm';
 import { LeaveDecisionForm } from '@/components/leave/LeaveDecisionForm';
 import { LeaveStatusBadge } from '@/components/leave/LeaveBadge';
 import { LiveRefresh } from '@/components/live/LiveRefresh';
@@ -33,7 +34,7 @@ export default async function AdminLeavePage() {
 
   return (
     <>
-      <PageHeader title="Leave" description="Approve or decline leave requests. Approved leave is taken out of hours targets and update reminders." actions={<LiveRefresh tables={['leave_requests']} />} />
+      <PageHeader title="Leave" description="Approve or decline leave requests. Approved leave is taken out of hours targets and update reminders. If someone worked on an approved day, mark that leave cancelled." actions={<LiveRefresh tables={['leave_requests']} />} />
 
       <Card className="mb-6">
         <CardHeader title={`Waiting for your decision (${pending.length})`} description="Oldest request first." />
@@ -92,6 +93,7 @@ function LeaveTable({ rows, name, tz }: { rows: Awaited<ReturnType<typeof listLe
           <Th>Days</Th>
           <Th>Status</Th>
           <Th>Reason and note</Th>
+          <Th className="w-56">Action</Th>
         </tr>
       </thead>
       <tbody className="divide-y divide-line">
@@ -107,7 +109,15 @@ function LeaveTable({ rows, name, tz }: { rows: Awaited<ReturnType<typeof listLe
               {r.reason}
               {r.decision_note ? <span className="block text-ink">Note: {r.decision_note}</span> : null}
               {r.decided_at ? <span className="block text-ink-subtle">Decided {formatDateTime(r.decided_at, tz)}</span> : null}
+              {r.cancel_note ? <span className="block text-ink">Cancelled: {r.cancel_note}</span> : null}
+              {r.cancelled_at ? (
+                <span className="block text-ink-subtle">
+                  Cancelled {formatDateTime(r.cancelled_at, tz)}
+                  {r.cancelled_by && r.cancelled_by !== r.user_id ? ` by ${name(r.cancelled_by)}` : ' by the person'}
+                </span>
+              ) : null}
             </Td>
+            <Td>{r.status === 'approved' ? <AdminCancelLeaveForm id={r.id} /> : null}</Td>
           </tr>
         ))}
       </tbody>

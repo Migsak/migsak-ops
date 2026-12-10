@@ -162,14 +162,21 @@ function rpc(name, args, user) {
       (r) => r.user_id === user.id && ['pending', 'approved'].includes(r.status) && r.start_date <= args.p_end && args.p_start <= r.end_date
     );
     if (overlaps) return [409, { code: '23P01', message: 'overlapping_leave' }];
-    const row = { id: uuid(), user_id: user.id, start_date: args.p_start, end_date: args.p_end, day_part: args.p_day_part, reason: args.p_reason, status: 'pending', decided_by: null, decided_at: null, decision_note: null, created_at: now, updated_at: now };
+    const row = { id: uuid(), user_id: user.id, start_date: args.p_start, end_date: args.p_end, day_part: args.p_day_part, reason: args.p_reason, status: 'pending', decided_by: null, decided_at: null, decision_note: null, cancelled_by: null, cancelled_at: null, cancel_note: null, created_at: now, updated_at: now };
     db.leave_requests.push(row);
     return [200, row];
   }
   if (name === 'cancel_leave') {
-    const r = db.leave_requests.find((x) => x.id === args.p_id && x.user_id === user.id && x.status === 'pending');
+    const today = new Date(Date.now() + IST_OFFSET).toISOString().slice(0, 10);
+    const r = db.leave_requests.find(
+      (x) =>
+        x.id === args.p_id &&
+        ((user.app_role === 'admin' && ['pending', 'approved'].includes(x.status)) ||
+          (x.user_id === user.id && (x.status === 'pending' || (x.status === 'approved' && x.start_date > today))))
+    );
     if (!r) return [403, { code: '42501', message: 'not_cancellable' }];
-    Object.assign(r, { status: 'cancelled', updated_at: now });
+    const note = typeof args.p_note === 'string' && args.p_note.trim() ? args.p_note.trim() : null;
+    Object.assign(r, { status: 'cancelled', cancelled_by: user.id, cancelled_at: now, cancel_note: note, updated_at: now });
     return [200, r];
   }
   if (name === 'decide_leave') {

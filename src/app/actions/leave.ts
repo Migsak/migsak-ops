@@ -4,10 +4,13 @@ import { revalidatePath } from 'next/cache';
 import { requireAdmin, requireViewer } from '@/lib/auth';
 import { createLogger } from '@/lib/logger';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { fieldErrors, leaveDecisionSchema, leaveRequestSchema } from '@/lib/validation';
+import { fieldErrors, leaveCancelSchema, leaveDecisionSchema, leaveRequestSchema } from '@/lib/validation';
 import { describeDbError, failure, success, type ActionState } from '@/lib/action-state';
 
-/** Leave requests: members request and cancel their own; admins approve or decline. */
+/**
+ * Leave requests: members request leave and cancel their own (pending, or approved before it starts);
+ * admins approve, decline, or cancel any pending or approved leave with a note.
+ */
 
 const log = createLogger('leave-actions');
 
@@ -33,15 +36,17 @@ export async function requestLeave(_prev: ActionState, formData: FormData): Prom
 
 export async function cancelLeave(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireViewer();
-  const id = String(formData.get('id') ?? '');
+  const parsed = leaveCancelSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return failure('Check the highlighted fields.', fieldErrors(parsed.error));
+
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.rpc('cancel_leave', { p_id: id });
+  const { error } = await supabase.rpc('cancel_leave', { p_id: parsed.data.id, p_note: parsed.data.note });
   if (error) {
     log.warn('leave cancel failed', () => ({ err: error.message }));
     return failure(describeDbError(error));
   }
   revalidatePath('/', 'layout');
-  return success('Request cancelled.');
+  return success('Leave cancelled.');
 }
 
 export async function decideLeave(_prev: ActionState, formData: FormData): Promise<ActionState> {

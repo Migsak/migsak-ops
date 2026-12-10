@@ -60,12 +60,15 @@ export default async function LeavePage() {
                     </div>
                     <p className="mt-1 text-sm text-ink-muted">{r.reason}</p>
                     {r.decision_note ? <p className="mt-1 text-xs text-ink">Manager&apos;s note: {r.decision_note}</p> : null}
+                    {r.cancel_note ? <p className="mt-1 text-xs text-ink">Cancelled: {r.cancel_note}</p> : null}
                     <p className="mt-1 text-xs text-ink-subtle">
                       Requested {formatDateTime(r.created_at, tz)}
                       {r.decided_at ? ` · decided ${formatDateTime(r.decided_at, tz)}` : ''}
+                      {r.cancelled_at ? ` · cancelled ${formatDateTime(r.cancelled_at, tz)}` : ''}
                     </p>
                   </div>
                   {r.status === 'pending' ? <CancelLeaveButton id={r.id} /> : null}
+                  {r.status === 'approved' && r.start_date > today ? <CancelLeaveButton id={r.id} label="Cancel leave" /> : null}
                 </li>
               ))}
             </ul>

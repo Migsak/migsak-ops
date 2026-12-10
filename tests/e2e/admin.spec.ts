@@ -93,6 +93,47 @@ test.describe('admin workspace', () => {
     await asha.reload();
     await expect(asha.getByText('Approved', { exact: true })).toBeVisible();
     await expect(asha.getByText("Manager's note: Enjoy the function")).toBeVisible();
+    // Leave that has already started cannot be cancelled by the person.
+    await expect(asha.getByRole('button', { name: 'Cancel leave' })).toHaveCount(0);
+
+    // Asha worked that day after all, so the admin marks the leave cancelled with a reason.
+    await page.getByRole('button', { name: 'Mark cancelled' }).click();
+    await page.getByPlaceholder('Reason (optional)').fill('Worked that day');
+    await page.getByRole('button', { name: 'Cancel leave' }).click();
+    await expect(page.getByText('Nobody is on leave')).toBeVisible();
+    await expect(page.getByText('Cancelled: Worked that day')).toBeVisible();
+
+    await asha.reload();
+    await expect(asha.getByText('Cancelled', { exact: true })).toBeVisible();
+    await expect(asha.getByText('Cancelled: Worked that day')).toBeVisible();
+    await ashaContext.close();
+  });
+
+  test('a person can cancel approved leave before it starts', async ({ page, browser, asAdmin, baseURL }) => {
+    void asAdmin;
+    const inThreeDays = new Date(Date.now() + 3 * 86_400_000 + 330 * 60_000).toISOString().slice(0, 10);
+
+    const ashaContext = await browser.newContext();
+    await signInAs(ashaContext, 'asha', baseURL!);
+    const asha = await ashaContext.newPage();
+    await asha.goto('/leave');
+    await asha.getByLabel('From').fill(inThreeDays);
+    await asha.getByLabel('Reason').fill('College permission visit');
+    await asha.getByRole('button', { name: 'Request leave' }).click();
+    await expect(asha.getByText('Leave requested. Your manager will approve or decline it.')).toBeVisible();
+
+    await page.goto('/admin/leave');
+    await page.getByRole('button', { name: 'Approve' }).click();
+    await expect(page.getByText('No requests waiting')).toBeVisible();
+
+    // Plans changed: Asha cancels the approved leave herself.
+    await asha.reload();
+    await asha.getByRole('button', { name: 'Cancel leave' }).click();
+    await expect(asha.getByText('Cancelled', { exact: true })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText('Nobody is on leave')).toBeVisible();
+    await expect(page.getByText(/by the person/)).toBeVisible();
     await ashaContext.close();
   });
 

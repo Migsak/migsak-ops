@@ -76,12 +76,53 @@ begin
   end;
 end $$;
 
--- Alice can no longer cancel an approved request.
+-- Alice requests a day that has already started (yesterday), and the admin approves it.
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select request_leave(current_date - 1, current_date - 1, 'full', 'College visit');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select decide_leave((select id from leave_requests where reason = 'College visit'), true, null);
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+do $$
+declare r leave_requests;
+begin
+  -- Alice can cancel approved leave that has not started yet.
+  select * into r from cancel_leave((select id from leave_requests where reason = 'Semester exam'));
+  if r.status <> 'cancelled' or r.cancelled_by is null or r.cancelled_at is null then
+    raise exception 'member cancel of future approved leave not recorded';
+  end if;
+  -- But not approved leave that has already started.
+  begin
+    perform cancel_leave((select id from leave_requests where reason = 'College visit'));
+    raise exception 'member cancel of started leave should fail';
+  exception when others then
+    if sqlerrm not like '%not_cancellable%' then raise; end if;
+  end;
+end $$;
+
+-- Bob cannot cancel Alice's leave.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
 do $$ begin
   begin
-    perform cancel_leave((select id from leave_requests where reason = 'Semester exam'));
-    raise exception 'cancel approved should fail';
+    perform cancel_leave((select id from leave_requests where reason = 'College visit'));
+    raise exception 'bob cancel should fail';
+  exception when others then
+    if sqlerrm not like '%not_cancellable%' then raise; end if;
+  end;
+end $$;
+
+-- The admin can mark started leave as cancelled, with a note. Cancelling twice is refused.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+do $$
+declare r leave_requests;
+begin
+  select * into r from cancel_leave((select id from leave_requests where reason = 'College visit'), '  Worked that day  ');
+  if r.status <> 'cancelled' or r.cancel_note <> 'Worked that day' or r.decision_note is not null then
+    raise exception 'admin cancel not recorded';
+  end if;
+  begin
+    perform cancel_leave(r.id, null);
+    raise exception 'second cancel should fail';
   exception when others then
     if sqlerrm not like '%not_cancellable%' then raise; end if;
   end;
