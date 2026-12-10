@@ -93,8 +93,8 @@ test.describe('admin workspace', () => {
     await asha.reload();
     await expect(asha.getByText('Approved', { exact: true })).toBeVisible();
     await expect(asha.getByText("Manager's note: Enjoy the function")).toBeVisible();
-    // Leave that has already started cannot be cancelled by the person.
-    await expect(asha.getByRole('button', { name: 'Cancel leave' })).toHaveCount(0);
+    // The leave starts today, so Asha could still cancel it herself.
+    await expect(asha.getByRole('button', { name: 'Cancel leave' })).toBeVisible();
 
     // Asha worked that day after all, so the admin marks the leave cancelled with a reason.
     await page.getByRole('button', { name: 'Mark cancelled' }).click();
@@ -109,7 +109,7 @@ test.describe('admin workspace', () => {
     await ashaContext.close();
   });
 
-  test('a person can cancel approved leave before it starts', async ({ page, browser, asAdmin, baseURL }) => {
+  test('a person can cancel approved leave before it starts, and the admin cannot approve it again', async ({ page, browser, asAdmin, baseURL }) => {
     void asAdmin;
     const inThreeDays = new Date(Date.now() + 3 * 86_400_000 + 330 * 60_000).toISOString().slice(0, 10);
 
@@ -134,6 +134,31 @@ test.describe('admin workspace', () => {
     await page.reload();
     await expect(page.getByText('Nobody is on leave')).toBeVisible();
     await expect(page.getByText(/by the person/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mark cancelled' })).toHaveCount(0);
+    await ashaContext.close();
+  });
+
+  test('a request the person cancelled stays cancelled even if the admin then approves it', async ({ page, browser, asAdmin, baseURL }) => {
+    void asAdmin;
+    const ashaContext = await browser.newContext();
+    await signInAs(ashaContext, 'asha', baseURL!);
+    const asha = await ashaContext.newPage();
+    await asha.goto('/leave');
+    await asha.getByLabel('Reason').fill('Cousin wedding in Hosur');
+    await asha.getByRole('button', { name: 'Request leave' }).click();
+    await expect(asha.getByText('Leave requested. Your manager will approve or decline it.')).toBeVisible();
+
+    // The admin has the request open, then Asha cancels it before the admin decides.
+    await page.goto('/admin/leave');
+    await expect(page.getByText('Cousin wedding in Hosur')).toBeVisible();
+    await asha.getByRole('button', { name: 'Cancel request' }).click();
+    await expect(asha.getByText('Cancelled', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Approve' }).click();
+    await expect(page.getByText(/already decided or cancelled by the person/)).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('No requests waiting')).toBeVisible();
+    await expect(page.getByText('Nobody is on leave')).toBeVisible();
     await ashaContext.close();
   });
 

@@ -172,7 +172,7 @@ function rpc(name, args, user) {
       (x) =>
         x.id === args.p_id &&
         ((user.app_role === 'admin' && ['pending', 'approved'].includes(x.status)) ||
-          (x.user_id === user.id && (x.status === 'pending' || (x.status === 'approved' && x.start_date > today))))
+          (x.user_id === user.id && (x.status === 'pending' || (x.status === 'approved' && x.start_date >= today))))
     );
     if (!r) return [403, { code: '42501', message: 'not_cancellable' }];
     const note = typeof args.p_note === 'string' && args.p_note.trim() ? args.p_note.trim() : null;

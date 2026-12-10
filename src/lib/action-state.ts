@@ -31,8 +31,8 @@ export function describeDbError(err: { message?: string; code?: string } | null 
     invalid_submission_url: 'Enter a valid link for your submission.',
     overlapping_leave: 'You already have leave requested or approved for some of these dates.',
     too_far_back: 'Leave can start at most 7 days in the past.',
-    not_cancellable: 'This leave can no longer be cancelled. Approved leave can only be cancelled before it starts; ask your manager after that.',
-    not_pending: 'This request has already been decided.'
+    not_cancellable: 'This leave can no longer be cancelled. You can cancel approved leave up to its first day. After that, ask your manager.',
+    not_pending: 'This request was already decided or cancelled by the person. Refresh to see its current status.'
   };
   for (const [key, text] of Object.entries(known)) {
     if (msg.includes(key)) return text;

@@ -8,7 +8,7 @@ import { fieldErrors, leaveCancelSchema, leaveDecisionSchema, leaveRequestSchema
 import { describeDbError, failure, success, type ActionState } from '@/lib/action-state';
 
 /**
- * Leave requests: members request leave and cancel their own (pending, or approved before it starts);
+ * Leave requests: members request leave and cancel their own (pending, or approved up to its first day);
  * admins approve, decline, or cancel any pending or approved leave with a note.
  */
 

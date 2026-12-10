@@ -68,7 +68,7 @@ export default async function LeavePage() {
                     </p>
                   </div>
                   {r.status === 'pending' ? <CancelLeaveButton id={r.id} /> : null}
-                  {r.status === 'approved' && r.start_date > today ? <CancelLeaveButton id={r.id} label="Cancel leave" /> : null}
+                  {r.status === 'approved' && r.start_date >= today ? <CancelLeaveButton id={r.id} label="Cancel leave" /> : null}
                 </li>
               ))}
             </ul>

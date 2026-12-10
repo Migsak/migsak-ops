@@ -1,6 +1,6 @@
 -- Migsak Ops: cancelling approved leave
 -- Plans change after leave is approved. A member can cancel their own approved leave
--- until it starts; after that, or for anyone, an admin can mark it cancelled with a note
+-- up to and including its first day; after that, or for anyone, an admin can mark it cancelled with a note
 -- (for example "Worked that day"). Cancelled leave stops counting towards targets.
 -- Safe to run more than once. Run after 20261207000000_leave_requests.sql.
 
@@ -34,8 +34,8 @@ begin
     and (
       -- Admins can cancel any request that is still pending or approved.
       (is_admin() and status in ('pending', 'approved'))
-      -- Members can cancel their own pending request, or approved leave that has not started.
-      or (user_id = auth.uid() and (status = 'pending' or (status = 'approved' and start_date > today)))
+      -- Members can cancel their own pending request, or approved leave up to and including its first day.
+      or (user_id = auth.uid() and (status = 'pending' or (status = 'approved' and start_date >= today)))
     )
   returning * into result;
 

@@ -79,8 +79,10 @@ end $$;
 -- Alice requests a day that has already started (yesterday), and the admin approves it.
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 select request_leave(current_date - 1, current_date - 1, 'full', 'College visit');
+select request_leave(current_date, current_date, 'full', 'Leave starting today');
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
 select decide_leave((select id from leave_requests where reason = 'College visit'), true, null);
+select decide_leave((select id from leave_requests where reason = 'Leave starting today'), true, null);
 
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 do $$
@@ -91,7 +93,10 @@ begin
   if r.status <> 'cancelled' or r.cancelled_by is null or r.cancelled_at is null then
     raise exception 'member cancel of future approved leave not recorded';
   end if;
-  -- But not approved leave that has already started.
+  -- And approved leave on its first day.
+  select * into r from cancel_leave((select id from leave_requests where reason = 'Leave starting today'));
+  if r.status <> 'cancelled' then raise exception 'member cancel on the first day not recorded'; end if;
+  -- But not approved leave that started on an earlier day.
   begin
     perform cancel_leave((select id from leave_requests where reason = 'College visit'));
     raise exception 'member cancel of started leave should fail';
