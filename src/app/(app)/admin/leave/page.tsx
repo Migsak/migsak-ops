@@ -93,31 +93,36 @@ function LeaveTable({ rows, name, tz }: { rows: Awaited<ReturnType<typeof listLe
           <Th>Days</Th>
           <Th>Status</Th>
           <Th>Reason and note</Th>
-          <Th className="w-56">Action</Th>
+          <Th className="text-right">Action</Th>
         </tr>
       </thead>
       <tbody className="divide-y divide-line">
         {rows.map((r) => (
           <tr key={r.id}>
-            <Td className="text-xs">{name(r.user_id)}</Td>
-            <Td className="text-xs">{describeLeaveDates(r, longDate)}</Td>
-            <Td className="text-xs">{formatLeaveDays(leaveDayCount(r))}</Td>
-            <Td>
+            <Td className="align-top text-xs">{name(r.user_id)}</Td>
+            <Td className="align-top text-xs">{describeLeaveDates(r, longDate)}</Td>
+            <Td className="align-top text-xs">{formatLeaveDays(leaveDayCount(r))}</Td>
+            <Td className="align-top">
               <LeaveStatusBadge status={r.status} />
             </Td>
-            <Td className="max-w-sm whitespace-normal text-xs text-ink-muted">
-              {r.reason}
-              {r.decision_note ? <span className="block text-ink">Note: {r.decision_note}</span> : null}
-              {r.decided_at ? <span className="block text-ink-subtle">Decided {formatDateTime(r.decided_at, tz)}</span> : null}
-              {r.cancel_note ? <span className="block text-ink">Cancelled: {r.cancel_note}</span> : null}
-              {r.cancelled_at ? (
-                <span className="block text-ink-subtle">
-                  Cancelled {formatDateTime(r.cancelled_at, tz)}
-                  {r.cancelled_by && r.cancelled_by !== r.user_id ? ` by ${name(r.cancelled_by)}` : ' by the person'}
-                </span>
-              ) : null}
+            <Td className="w-full align-top">
+              {/* Td never wraps; this block does, so long reasons stay inside their column. */}
+              <div className="min-w-48 max-w-xl whitespace-normal break-words text-xs text-ink-muted">
+                <p>{r.reason}</p>
+                {r.decision_note ? <p className="mt-1 text-ink">Note: {r.decision_note}</p> : null}
+                {r.decided_at ? <p className="mt-1 text-ink-subtle">Decided {formatDateTime(r.decided_at, tz)}</p> : null}
+                {r.cancel_note ? <p className="mt-1 text-ink">Cancelled: {r.cancel_note}</p> : null}
+                {r.cancelled_at ? (
+                  <p className="mt-1 text-ink-subtle">
+                    Cancelled {formatDateTime(r.cancelled_at, tz)}
+                    {r.cancelled_by && r.cancelled_by !== r.user_id ? ` by ${name(r.cancelled_by)}` : ' by the person'}
+                  </p>
+                ) : null}
+              </div>
             </Td>
-            <Td>{r.status === 'approved' ? <AdminCancelLeaveForm id={r.id} /> : null}</Td>
+            <Td className="align-top">
+              <div className="flex justify-end">{r.status === 'approved' ? <AdminCancelLeaveForm id={r.id} /> : null}</div>
+            </Td>
           </tr>
         ))}
       </tbody>

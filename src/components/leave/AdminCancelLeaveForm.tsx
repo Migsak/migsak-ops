@@ -23,7 +23,7 @@ export function AdminCancelLeaveForm({ id }: { id: string }) {
   }
 
   return (
-    <form action={action} className="space-y-2">
+    <form action={action} className="w-44 space-y-2">
       <input type="hidden" name="id" value={id} />
       <label htmlFor={`cancel-note-${id}`} className="sr-only">
         Reason for cancelling (optional)
